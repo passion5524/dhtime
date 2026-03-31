@@ -3,24 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>2026학년도 1학기 시간표 (정밀 데이터)</title>
+    <title>2026학년도 1학기 시간표</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body { font-family: 'Malgun Gothic', 'Dotum', sans-serif; background-color: #ffffff; }
         table { border: 2px solid black; border-collapse: collapse; width: 100%; table-layout: fixed; }
         th, td { border: 1px solid black; text-align: center; vertical-align: middle; height: 42px; font-weight: bold; font-size: 13px; color: black; }
         
+        /* 헤더 스타일 */
         .bg-header { background-color: #f3f4f6; }
         .col-period { width: 45px; }
         
+        /* 요일별 경계선 강조 (3열마다 우측 선 굵게) */
+        .border-day-end { border-right: 3px solid black !important; }
+        /* 교시 열 우측 선 굵게 */
+        .border-period-end { border-right: 3px solid black !important; }
+
+        /* 과목 셀 스타일 */
         .draggable { cursor: pointer; background-color: white; position: relative; }
         .draggable:hover { background-color: #f9fafb; outline: 1px solid black; z-index: 10; }
         
-        .is-changed { background-color: #ffff00 !important; color: #000 !important; }
-        .is-duplicated { background-color: #fbcfe8 !important; color: #be185d !important; }
+        /* 상태별 배경색 */
+        .is-changed { background-color: #ffff00 !important; } /* 노란색: 변경됨 */
+        .is-duplicated { background-color: #fbcfe8 !important; color: #be185d !important; } /* 핑크색: 중복 */
         
         .cell-dragging { opacity: 0.3; }
-        .cell-over { background-color: #e5e7eb !important; }
+        /* 교환 가능한 타겟 강조 */
+        .cell-droppable { background-color: #f0fdf4 !important; outline: 2px dashed #22c55e; }
+        .cell-over { background-color: #dcfce7 !important; outline: 2px solid #16a34a !important; }
 
         .title-area { border-bottom: 2px solid black; margin-bottom: 1rem; padding-bottom: 0.5rem; }
     </style>
@@ -34,46 +44,52 @@
         <table>
             <thead>
                 <tr class="bg-header">
-                    <th class="col-period">교시</th>
-                    <th colspan="3">월</th>
-                    <th colspan="3">화</th>
-                    <th colspan="3">수</th>
-                    <th colspan="3">목</th>
-                    <th colspan="3">금</th>
+                    <th class="col-period border-period-end" rowspan="2">교시</th>
+                    <th colspan="3" class="border-day-end">월 / 17주</th>
+                    <th colspan="3" class="border-day-end">화 / 19주</th>
+                    <th colspan="3" class="border-day-end">수 / 19주</th>
+                    <th colspan="3" class="border-day-end">목 / 20주</th>
+                    <th colspan="3">금 / 19주</th>
+                </tr>
+                <tr class="bg-header text-xs">
+                    <th>1</th><th>2</th><th class="border-day-end">3</th>
+                    <th>1</th><th>2</th><th class="border-day-end">3</th>
+                    <th>1</th><th>2</th><th class="border-day-end">3</th>
+                    <th>1</th><th>2</th><th class="border-day-end">3</th>
+                    <th>1</th><th>2</th><th>3</th>
                 </tr>
             </thead>
             <tbody id="timetable-body">
-                <!-- JS 생성 -->
+                <!-- JS로 데이터 삽입 -->
             </tbody>
         </table>
 
         <div class="mt-4 flex flex-col gap-1 text-xs text-gray-500">
-            <p>* 세로 열(같은 반) 내에서만 교시 교환이 가능합니다. (1~6교시)</p>
-            <p>* **중복 기준:** (전체) 역사=사회 / (3학년) 학스=체육=정보 / (2학년) 학스=사회=역사</p>
-            <p>* 변경된 과목은 <span class="bg-yellow-200 px-1 font-bold text-black">노란색</span>, 요일 중복은 <span class="bg-pink-200 px-1 font-bold text-pink-700">핑크색</span>입니다.</p>
+            <p>* **교환 규칙:** 같은 학년(1, 2, 3열)끼리는 요일에 상관없이 자유롭게 교환할 수 있습니다.</p>
+            <p>* **중복(핑크):** (전체) 역사=사회, 체육=정보 / (2학년) 학스=사회=역사 / (3학년) 학스=체육=정보</p>
+            <p>* 변경된 과목은 <span class="bg-yellow-200 px-1 font-bold text-black">노란색</span>으로 표시됩니다.</p>
         </div>
     </div>
 
     <script>
-        // 이미지 기반 1~6교시 데이터
         const rawData = [
-            ["사회", "미술", "영어", "국어", "영어", "정보", "수학", "기가", "과학", "체육", "도덕", "기가", "국어", "수학", "역사"],
-            ["한문", "체육", "미술", "기가", "국어", "정보", "체육", "수학", "진로", "도덕", "수학", "기가", "과학", "국어", "역사"],
-            ["수학", "한문", "미술", "학스", "수학", "과학", "진로", "체육", "국어", "도덕", "국어", "영어", "수학", "영어", "체육"],
-            ["기가", "역사", "국어", "수학", "역사", "과학", "과학", "진로", "학스", "영어", "도덕", "수학", "영어", "과학", "국어"],
+            ["과학", "미술", "영어", "국어", "영어", "정보", "수학", "진로", "과학", "체육", "도덕", "기가", "국어", "수학", "역사"],
+            ["한문", "체육", "미술", "기가", "국어", "정보", "체육", "기가", "진로", "도덕", "수학", "기가", "과학", "국어", "역사"],
+            ["수학", "한문", "미술", "학스", "수학", "과학", "진로", "체육", "과학", "도덕", "국어", "영어", "수학", "영어", "체육"],
+            ["기가", "역사", "국어", "수학", "역사", "과학", "사회", "수학", "학스", "영어", "도덕", "수학", "영어", "과학", "국어"],
             ["미술", "음악", "체육", "영어", "기가", "국어", "영어", "국어", "역사", "국어", "과학", "체육", "체육", "역사", "음악"],
-            ["음악", "과학", "기가", "사회", "기가", "수학", "국어", "과학", "역사", "사회", "영어", "과학", "음악", "체육", "수학"]
+            ["음악", "과학", "기가", "사회", "기가", "수학", "국어", "과학", "역사", "사회", "영어", "국어", "음악", "체육", "수학"]
         ];
 
         let currentGrid = JSON.parse(JSON.stringify(rawData));
         let draggedCell = null;
 
         function getNormalizedSubject(subject, colIdx) {
-            const gradeType = colIdx % 3; // 0: 1학년, 1: 2학년, 2: 3학년
-            if (gradeType === 2 && ["학스", "체육", "정보"].includes(subject)) return "GRP_PE_INFO_HAK";
+            const gradeType = colIdx % 3;
+            if (gradeType === 2 && ["학스", "체육", "정보"].includes(subject)) return "GRP_SPORT_INFO_HAK";
             if (gradeType === 1 && ["학스", "사회", "역사"].includes(subject)) return "GRP_SOC_HIS_HAK";
             if (["역사", "사회"].includes(subject)) return "GRP_SOC_HIS";
-            if (["체육", "정보"].includes(subject)) return "GRP_PE_INFO";
+            if (["체육", "정보"].includes(subject)) return "GRP_SPORT_INFO";
             return subject;
         }
 
@@ -98,18 +114,26 @@
                 const tr = document.createElement('tr');
                 const tdNum = document.createElement('td');
                 tdNum.innerText = r + 1;
-                tdNum.className = 'bg-header col-period';
+                tdNum.className = 'bg-header col-period border-period-end';
                 tr.appendChild(tdNum);
 
                 for (let c = 0; c < 15; c++) {
                     const dayIdx = Math.floor(c / 3); 
+                    const gradeType = c % 3;
                     const td = document.createElement('td');
                     const subject = currentGrid[r][c];
                     td.innerText = subject;
                     td.className = 'draggable';
+                    
+                    // 요일 경계선 클래스 추가
+                    if (gradeType === 2 && dayIdx < 4) {
+                        td.classList.add('border-day-end');
+                    }
+
                     td.draggable = true;
                     td.dataset.row = r;
                     td.dataset.col = c;
+                    td.dataset.grade = gradeType;
 
                     const duplicatedNormals = getDuplicatedInDay(r, dayIdx);
                     const normalSub = getNormalizedSubject(subject, c);
@@ -120,52 +144,69 @@
                         td.classList.add('is-changed');
                     }
 
-                    td.ondragstart = e => { draggedCell = {r, c}; td.classList.add('cell-dragging'); };
-                    td.ondragend = () => { td.classList.remove('cell-dragging'); document.querySelectorAll('.cell-over').forEach(el => el.classList.remove('cell-over')); };
+                    td.ondragstart = e => { 
+                        draggedCell = {r, c, grade: gradeType}; 
+                        td.classList.add('cell-dragging');
+                        document.querySelectorAll(`.draggable[data-grade="${gradeType}"]`).forEach(el => {
+                            if (el !== td) el.classList.add('cell-droppable');
+                        });
+                    };
+
+                    td.ondragend = () => { 
+                        td.classList.remove('cell-dragging');
+                        document.querySelectorAll('.cell-droppable').forEach(el => el.classList.remove('cell-droppable'));
+                        document.querySelectorAll('.cell-over').forEach(el => el.classList.remove('cell-over'));
+                    };
+
                     td.ondragover = e => { 
-                        if (draggedCell && draggedCell.c === c) {
+                        if (draggedCell && draggedCell.grade === gradeType) {
                             e.preventDefault(); 
-                            if (draggedCell.r !== r) td.classList.add('cell-over');
+                            td.classList.add('cell-over');
                         }
                     };
-                    td.ondrop = e => { e.preventDefault(); if (draggedCell && draggedCell.c === c) swap(r, c); };
+
+                    td.ondragleave = () => td.classList.remove('cell-over');
+
+                    td.ondrop = e => { 
+                        e.preventDefault(); 
+                        if (draggedCell && draggedCell.grade === gradeType) {
+                            swap(draggedCell.r, draggedCell.c, r, c);
+                        }
+                    };
                     tr.appendChild(td);
                 }
                 body.appendChild(tr);
             }
 
-            // 7교시 데이터 수정 (화요일: 과학, 학스, 영어)
+            // 7교시
             const tr7 = document.createElement('tr');
             tr7.innerHTML = `
-                <td class="bg-header">7</td>
-                <td colspan="3">방과후학교</td>
-                <td>과학</td><td>학스</td><td>영어</td>
-                <td colspan="3">기초학습지원</td>
-                <td colspan="3">창체(자율/봉사)</td>
-                <td colspan="3">방과후학교</td>
+                <td class="bg-header border-period-end">7</td>
+                <td colspan="3" class="bg-red-50 text-xs border-day-end">방과후학교(악기)</td>
+                <td class="text-xs">과학</td><td class="text-xs">학스</td><td class="text-xs border-day-end">영어</td>
+                <td colspan="3" class="bg-blue-50 border-day-end">기초수업</td>
+                <td colspan="3" class="bg-red-50 text-red-600 text-xs border-day-end">자율/봉사/진로</td>
+                <td colspan="3" class="bg-red-50 text-xs">방과후학교(악기)</td>
             `;
             body.appendChild(tr7);
             
-            // 8교시 데이터
+            // 8교시
             const tr8 = document.createElement('tr');
             tr8.innerHTML = `
-                <td class="bg-header">8</td>
-                <td colspan="3">기초학습지원</td>
-                <td>-</td><td>-</td><td>-</td>
-                <td colspan="3">기초학습지원</td>
-                <td colspan="3">-</td>
+                <td class="bg-header border-period-end">8</td>
+                <td colspan="3" class="bg-blue-50 border-day-end">기초수업</td>
+                <td colspan="3" class="bg-blue-50 border-day-end">기초수업</td>
+                <td colspan="3" class="bg-green-50 border-day-end">교직원 회의</td>
+                <td colspan="3" class="bg-blue-50 border-day-end">기초수업</td>
                 <td colspan="3">-</td>
             `;
             body.appendChild(tr8);
         }
 
-        function swap(targetRow, targetCol) {
-            if (!draggedCell) return;
-            const sourceRow = draggedCell.r;
-            const sourceCol = draggedCell.c;
-            const temp = currentGrid[sourceRow][sourceCol];
-            currentGrid[sourceRow][sourceCol] = currentGrid[targetRow][targetCol];
-            currentGrid[targetRow][targetCol] = temp;
+        function swap(r1, c1, r2, c2) {
+            const temp = currentGrid[r1][c1];
+            currentGrid[r1][c1] = currentGrid[r2][c2];
+            currentGrid[r2][c2] = temp;
             render();
             draggedCell = null;
         }

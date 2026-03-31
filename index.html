@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026학년도 1학기 시간표 (흑백)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Malgun Gothic', 'Dotum', sans-serif; background-color: #ffffff; }
+        table { border: 2px solid black; border-collapse: collapse; width: 100%; table-layout: fixed; }
+        th, td { border: 1px solid black; text-align: center; vertical-align: middle; height: 45px; font-weight: bold; font-size: 14px; color: black; }
+        
+        /* 헤더 및 교시 열 (연한 회색으로 구분만 제공) */
+        .bg-header { background-color: #f3f4f6; }
+        .col-period { width: 45px; }
+        
+        /* 모든 과목은 기본적으로 흰색 배경 (색상 제거) */
+        .draggable { cursor: pointer; background-color: white; position: relative; }
+        .draggable:hover { background-color: #f9fafb; outline: 2px solid black; z-index: 10; }
+        
+        /* 변경된 셀 강조 (노란색) */
+        .is-changed { background-color: #ffff00 !important; color: #000 !important; }
+        
+        /* 드래그 중인 상태 시각화 */
+        .cell-dragging { opacity: 0.3; }
+        .cell-over { background-color: #e5e7eb !important; }
+
+        .title-area { border-bottom: 2px solid black; margin-bottom: 1rem; padding-bottom: 0.5rem; }
+    </style>
+</head>
+<body class="p-8">
+    <div class="max-w-4xl mx-auto">
+        <div class="title-area">
+            <h1 class="text-2xl font-bold text-center">2026학년도 1학기 시간표</h1>
+        </div>
+        
+        <table>
+            <thead>
+                <tr class="bg-header">
+                    <th class="col-period">교시</th>
+                    <th colspan="3">월</th>
+                    <th colspan="3">화</th>
+                    <th colspan="3">수</th>
+                    <th colspan="3">목</th>
+                    <th colspan="3">금</th>
+                </tr>
+            </thead>
+            <tbody id="timetable-body">
+                <!-- JavaScript가 행을 생성합니다 -->
+            </tbody>
+        </table>
+
+        <p class="mt-4 text-xs text-gray-500 text-right">* 과목을 드래그하여 위치를 교환할 수 있습니다. 변경된 과목은 노란색으로 표시됩니다.</p>
+    </div>
+
+    <script>
+        // 이미지 기반 원본 데이터 배열 (1~6교시)
+        const rawData = [
+            ["사회", "미술", "영어", "국어", "영어", "정보", "수학", "기가", "과학", "체육", "도덕", "기가", "국어", "수학", "역사"],
+            ["한문", "체육", "미술", "기가", "국어", "정보", "체육", "수학", "진로", "도덕", "수학", "기가", "과학", "국어", "역사"],
+            ["수학", "한문", "미술", "학스", "수학", "과학", "진로", "체육", "국어", "도덕", "국어", "영어", "수학", "영어", "체육"],
+            ["기가", "역사", "국어", "수학", "역사", "과학", "과학", "진로", "학스", "영어", "도덕", "수학", "영어", "과학", "국어"],
+            ["미술", "음악", "체육", "영어", "기가", "국어", "영어", "국어", "역사", "국어", "과학", "체육", "체육", "역사", "음악"],
+            ["음악", "과학", "기가", "사회", "기가", "수학", "국어", "과학", "역사", "사회", "영어", "과학", "음악", "체육", "수학"]
+        ];
+
+        // 현재 상태 저장용 (초기에는 원본과 동일)
+        let currentGrid = JSON.parse(JSON.stringify(rawData));
+        let draggedCell = null;
+
+        function render() {
+            const body = document.getElementById('timetable-body');
+            body.innerHTML = '';
+
+            // 1~6교시 렌더링
+            for (let r = 0; r < 6; r++) {
+                const tr = document.createElement('tr');
+                
+                // 교시 번호 열
+                const tdNum = document.createElement('td');
+                tdNum.innerText = r + 1;
+                tdNum.className = 'bg-header col-period';
+                tr.appendChild(tdNum);
+
+                // 과목 데이터 열 (월~금, 각 3개 반/그룹)
+                for (let c = 0; c < 15; c++) {
+                    const td = document.createElement('td');
+                    const subject = currentGrid[r][c];
+                    td.innerText = subject;
+                    td.className = 'draggable';
+                    td.draggable = true;
+                    td.dataset.row = r;
+                    td.dataset.col = c;
+
+                    // 원본 데이터와 비교하여 변경된 경우 노란색 강조
+                    if (subject !== rawData[r][c]) {
+                        td.classList.add('is-changed');
+                    }
+
+                    // 드래그 앤 드롭 이벤트 리스너
+                    td.ondragstart = e => { 
+                        draggedCell = {r, c}; 
+                        td.classList.add('cell-dragging');
+                        e.dataTransfer.effectAllowed = 'move';
+                    };
+                    td.ondragend = () => {
+                        td.classList.remove('cell-dragging');
+                        document.querySelectorAll('.cell-over').forEach(el => el.classList.remove('cell-over'));
+                    };
+                    td.ondragover = e => { 
+                        e.preventDefault(); 
+                        if (draggedCell.r !== r || draggedCell.c !== c) {
+                            td.classList.add('cell-over');
+                        }
+                    };
+                    td.ondragleave = () => td.classList.remove('cell-over');
+                    td.ondrop = e => {
+                        e.preventDefault();
+                        swap(r, c);
+                    };
+
+                    tr.appendChild(td);
+                }
+                body.appendChild(tr);
+            }
+
+            // 7교시 행 (특수 과목 고정)
+            const tr7 = document.createElement('tr');
+            tr7.innerHTML = `
+                <td class="bg-header col-period">7</td>
+                <td colspan="3">방과후학교</td>
+                <td>과학</td><td>학스</td><td>영어</td>
+                <td colspan="3">기초수업</td>
+                <td colspan="3">자율/봉사</td>
+                <td colspan="3">방과후학교</td>
+            `;
+            body.appendChild(tr7);
+
+            // 8교시 행 (특수 과목 고정)
+            const tr8 = document.createElement('tr');
+            tr8.innerHTML = `
+                <td class="bg-header col-period">8</td>
+                <td colspan="3">기초수업</td>
+                <td colspan="3">교직원 회의</td>
+                <td colspan="3">기초수업</td>
+                <td colspan="3">-</td>
+                <td colspan="3">-</td>
+            `;
+            body.appendChild(tr8);
+        }
+
+        // 셀 위치 교환 함수
+        function swap(targetRow, targetCol) {
+            if (!draggedCell) return;
+            
+            const sourceRow = draggedCell.r;
+            const sourceCol = draggedCell.c;
+            
+            const temp = currentGrid[sourceRow][sourceCol];
+            currentGrid[sourceRow][sourceCol] = currentGrid[targetRow][targetCol];
+            currentGrid[targetRow][targetCol] = temp;
+            
+            render();
+            draggedCell = null;
+        }
+
+        // 초기 렌더링 시작
+        render();
+    </script>
+</body>
+</html>
